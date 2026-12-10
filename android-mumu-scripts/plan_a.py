@@ -96,6 +96,8 @@ def find_adb():
     global _ADB
     cands = [
         os.environ.get("ADB_PATH", ""),
+        str(Path(__file__).resolve().parent / "platform-tools" / "adb.exe"),
+        str(Path(__file__).resolve().parent / "platform-tools" / "adb"),
         r"C:\Program Files\Netease\MuMu\nx_main\adb.exe",
         r"C:\Program Files\Netease\MuMu\emulator\nemu\vmonitor\bin\adb_server.exe",
         r"E:\leidian\LDPlayer9\adb.exe",

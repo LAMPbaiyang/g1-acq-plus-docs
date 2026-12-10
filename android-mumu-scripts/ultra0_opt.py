@@ -73,6 +73,8 @@ LIBRARY_DB = "/data/data/com.android.vending/databases/library.db"
 
 ADB_CANDIDATES = [
     os.environ.get("ADB_PATH", ""),
+    str(Path(__file__).resolve().parent / "platform-tools" / "adb.exe"),
+    str(Path(__file__).resolve().parent / "platform-tools" / "adb"),
     r"C:\Program Files\Netease\MuMu\nx_main\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayer-12.0\shell\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayerGlobal-12.0\shell\adb.exe",

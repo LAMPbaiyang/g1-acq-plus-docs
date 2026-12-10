@@ -61,6 +61,8 @@ REPORT_DIR = Path("ultra0-report")
 
 ADB_CANDIDATES = [
     os.environ.get("ADB_PATH", ""),
+    str(Path(__file__).resolve().parent / "platform-tools" / "adb.exe"),
+    str(Path(__file__).resolve().parent / "platform-tools" / "adb"),
     # Windows / MuMu
     r"C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayer\nx_device\12.0\shell\adb.exe",

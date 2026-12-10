@@ -14,13 +14,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
+LOCAL_ADB = BASE / "platform-tools" / "adb.exe"
 ADB_CANDIDATES = [
     os.environ.get("ADB_PATH", ""),
+    str(LOCAL_ADB),
     r"C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayer\nx_device\12.0\shell\adb.exe",
     r"C:\Program Files\Netease\MuMuPlayer-12.0\shell\adb.exe",
@@ -29,8 +32,6 @@ ADB_CANDIDATES = [
     r"D:\Program Files\Netease\MuMu\nx_main\adb.exe",
     r"D:\Program Files\Netease\MuMu\nx_device\12.0\shell\adb.exe",
     r"C:\Program Files\Netease\MuMu\nx_main\adb.exe",
-    r"C:\Program Files\Netease\MuMuPlayer\nx_main\adb.exe",
-    r"C:\Program Files\Netease\MuMuPlayer\nx_device\12.0\shell\adb.exe",
     os.path.expandvars(r"%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"),
     os.path.expandvars(r"%USERPROFILE%\AppData\Local\Android\Sdk\platform-tools\adb.exe"),
 ]
@@ -94,20 +95,43 @@ def install_frida():
         die(f"frida 安装失败：{e}\n   手动执行：pip install frida==16.5.9")
 
 
+def _adb_works(adb_path):
+    try:
+        r = subprocess.run([str(adb_path), "version"], capture_output=True, timeout=5)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def _stop_adb_if_running(adb_path):
+    if not Path(adb_path).exists():
+        return
+    try:
+        subprocess.run([str(adb_path), "kill-server"], capture_output=True, timeout=5)
+        time.sleep(0.5)
+    except Exception:
+        pass
+
+
 def download_platform_tools():
     dest = BASE / "platform-tools"
+    adb = dest / "adb.exe"
     print(f"   下载 platform-tools 到 {dest}")
     tmp = Path(tempfile.gettempdir()) / "platform-tools.zip"
     with urllib.request.urlopen(PLATFORM_TOOLS_URL, timeout=180) as r, open(tmp, "wb") as f:
         f.write(r.read())
-    with zipfile.ZipFile(tmp) as z:
-        z.extractall(BASE)
-    tmp.unlink(missing_ok=True)
-    adb = dest / "adb.exe"
-    if adb.exists():
+    _stop_adb_if_running(adb)
+    try:
+        with zipfile.ZipFile(tmp) as z:
+            z.extractall(BASE)
+    except PermissionError as e:
+        die(f"解压 platform-tools 时文件被占用：{e}\n   请先结束后台 adb.exe 进程后重试。")
+    finally:
+        tmp.unlink(missing_ok=True)
+    if adb.exists() and _adb_works(adb):
         ok(f"platform-tools 就绪：{adb}")
         return str(adb)
-    die("platform-tools 解压后没找到 adb.exe")
+    die("platform-tools 解压后没找到可用的 adb.exe")
 
 
 def find_adb():
@@ -117,11 +141,11 @@ def find_adb():
             continue
         if c in ("adb", "adb.exe"):
             continue
-        if Path(c).exists():
+        if Path(c).exists() and _adb_works(c):
             ok(f"使用 {c}")
             return c
     w = shutil.which("adb")
-    if w:
+    if w and _adb_works(w):
         ok(f"使用 PATH 里的 {w}")
         return w
     warn("没找到 adb，开始自动下载")
